@@ -1,0 +1,46 @@
+# Infrastructure for local development.
+#
+#   docker compose up -d postgres redis
+#
+# The API and web app are normally run on the host (`make dev-api`, `make dev-web`)
+# so you get hot reload. To run the entire stack in containers instead, use:
+#
+#   docker compose -f docker-compose.full.yml up --build
+name: jalur-booking
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: jalur-postgres
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: train_booking
+      TZ: Asia/Jakarta
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d train_booking"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: jalur-redis
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:

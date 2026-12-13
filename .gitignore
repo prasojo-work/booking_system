@@ -1,0 +1,36 @@
+# Env / secrets
+.env
+.env.local
+.env.*.local
+
+# Go
+backend/bin/
+backend/coverage.out
+backend/*.test
+
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+frontend/next-env.d.ts
+frontend/tsconfig.tsbuildinfo
+
+# Build output
+dist/
+build/
+
+# Logs / OS
+*.log
+.DS_Store
+
+# Local artifacts
+docs/screenshots/*.tmp
+pgdata/
+
+# Tool caches
+.cache/
+.tmp/
+.tools/
+.deep-copilot/

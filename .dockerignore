@@ -1,0 +1,12 @@
+.git
+.github
+.cache
+.tools
+.tmp
+.deep-copilot
+docs
+**/node_modules
+frontend/.next
+frontend/out
+backend/bin
+*.log
