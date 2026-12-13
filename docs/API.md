@@ -271,7 +271,9 @@ Public route, authenticated by the `x-callback-token` header (not JWT).
 ### `GET /tickets/:code`
 
 Public by unguessable code. Returns the e-ticket with route, passenger, seat,
-booking status, validity, and a QR URL.
+booking status, validity, and a QR URL. The identity number is **masked** here
+(e.g. `3171••••3210`); the authenticated booking endpoint still returns the full
+value to its owner.
 
 ### `GET /tickets/:code/qr.png`
 

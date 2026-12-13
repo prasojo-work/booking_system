@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import {
@@ -38,10 +38,11 @@ export function PaymentClient({ bookingId }: { bookingId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [invoiceAttempt, setInvoiceAttempt] = useState(0);
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [justBooked, setJustBooked] = useState(false);
-  const invoiceRequested = useRef(false);
 
   const loadBooking = useCallback(async () => {
     if (!token) return;
@@ -81,12 +82,13 @@ export function PaymentClient({ bookingId }: { bookingId: string }) {
 
   // Create the invoice once the pending booking is known. The endpoint is
   // idempotent, so a refresh or a double click cannot create two invoices.
+  // `invoiceAttempt` lets the UI retry after a provider/network failure without
+  // a full page reload.
   useEffect(() => {
-    if (!token || !booking || booking.status !== "pending") return;
-    if (invoiceRequested.current) return;
-    invoiceRequested.current = true;
+    if (!token || !booking || booking.status !== "pending" || payment) return;
 
     let cancelled = false;
+    setInvoiceError(null);
     api
       .payBooking(token, booking.id)
       .then((result) => {
@@ -98,7 +100,7 @@ export function PaymentClient({ bookingId }: { bookingId: string }) {
           void loadBooking();
           return;
         }
-        setActionError(
+        setInvoiceError(
           err instanceof ApiError ? err.message : "Gagal membuat tagihan pembayaran.",
         );
       });
@@ -106,7 +108,7 @@ export function PaymentClient({ bookingId }: { bookingId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [booking, loadBooking, token]);
+  }, [booking?.id, booking?.status, invoiceAttempt, loadBooking, payment, token]);
 
   // Poll while the booking is pending: the Xendit webhook (or mock pay) flips
   // the state server-side, then this page redirects to the e-ticket.
@@ -327,12 +329,28 @@ export function PaymentClient({ bookingId }: { bookingId: string }) {
                       Halaman ini otomatis berpindah ke e-tiket setelah pembayaran terkonfirmasi.
                     </p>
                   </div>
-                ) : (
+                ) : invoiceError ? null : (
                   <div className="mt-4 flex items-center gap-3 rounded-2xl border border-dashed border-line p-5 text-muted">
                     <Spinner className="h-4 w-4" />
                     <p className="text-xs">Menyiapkan tagihan pembayaran…</p>
                   </div>
                 )}
+
+                {invoiceError ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-clay/20 bg-clay/[0.06] px-3 py-2 text-[11px] text-clay">
+                    <span>{invoiceError}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInvoiceError(null);
+                        setInvoiceAttempt((attempt) => attempt + 1);
+                      }}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Coba buat tagihan lagi
+                    </button>
+                  </div>
+                ) : null}
 
                 {actionError ? (
                   <p className="mt-3 rounded-xl border border-clay/20 bg-clay/[0.06] px-3 py-2 text-[11px] text-clay">

@@ -40,7 +40,7 @@ test: ## Run unit tests
 test-integration: ## Run concurrency + idempotency integration tests (needs `make up`)
 	cd $(API_DIR) && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" \
 		TEST_REDIS_URL="redis://localhost:6379" \
-		go test ./internal/booking/... ./internal/payment/... -race -count=1 -v
+		go test ./internal/booking/... ./internal/payment/... -race -count=1 -p 1 -v
 
 loadtest: ## Prove 1-of-100 wins (start API with RATE_LIMIT_*=100000 first)
 	cd $(API_DIR) && go run ./cmd/loadtest -base-url $(API_URL) -concurrency 100

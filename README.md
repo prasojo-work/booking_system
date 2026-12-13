@@ -130,7 +130,7 @@ kursi itu sebelum reaper sempat berjalan.
 409 Conflict         : 99
 other responses      : 0
 
-latency: p50=89.8ms p95=100.8ms max=101.5ms
+latency: p50=120.8ms p95=130.5ms max=132.2ms
 RESULT: PASS — exactly 1 of 100 concurrent requests got the seat.
 ```
 
@@ -142,10 +142,15 @@ Test integrasi yang sama dijalankan di database sungguhan:
   dan hanya 1 baris booking yang tersimpan.
 - `TestConcurrentHoldWithoutRedis` — Redis dimatikan total, 50 racer tetap menghasilkan
   tepat 1 pemenang (membuktikan row lock cukup tanpa cache).
+- `TestStaleRedisLockIsReconciled` — kunci Redis yang tertinggal dari request yang mati
+  dicek ulang ke database; kursi yang masih tersedia tidak ikut terkunci 15 menit.
+  Kunci yang masih "fresh" (transaksi sedang berjalan) tetap ditolak cepat lewat Redis.
 - `TestExpiryReleasesSeat` — TTL 400 ms, reaper melepas kursi, penumpang kedua bisa memesan.
 - `TestWebhookIsIdempotent` — 25 callback identik paralel → satu tiket, satu event.
 - `TestLatePaymentIsRefunded` — bayar setelah hold lepas → tidak ada tiket, dana direfund.
 - `TestWebhookRejectsAmountMismatch` — nominal tidak cocok tidak menyelesaikan pesanan.
+- `TestMaskIDNumber` — nomor identitas penumpang tidak pernah tampil utuh di endpoint
+  tiket publik.
 
 Baca detail keputusannya di [ADR 0001](docs/adr/0001-seat-hold.md).
 
@@ -268,7 +273,7 @@ docker compose up -d postgres redis
 cd backend
 TEST_DATABASE_URL='postgres://app:secret@localhost:5432/train_booking_test?sslmode=disable' \
 TEST_REDIS_URL='redis://localhost:6379' \
-go test ./internal/booking/... ./internal/payment/... -count=1 -v
+go test ./internal/booking/... ./internal/payment/... -count=1 -p 1 -v
 ```
 
 Atau `make test-integration`. Test unit/kompilasi: `make test`.
@@ -276,19 +281,22 @@ Atau `make test-integration`. Test unit/kompilasi: `make test`.
 Contoh hasil:
 
 ```text
---- PASS: TestConcurrentHoldExactlyOneWinner (0.54s)
---- PASS: TestConcurrentHoldWithoutRedis (0.40s)
---- PASS: TestExpiryReleasesSeat (0.59s)
---- PASS: TestDoubleBookingWhenHoldExpiredLazily (0.47s)
---- PASS: TestWebhookIsIdempotent (0.40s)
+--- PASS: TestConcurrentHoldExactlyOneWinner (0.37s)
+--- PASS: TestConcurrentHoldWithoutRedis (0.43s)
+--- PASS: TestExpiryReleasesSeat (0.61s)
+--- PASS: TestStaleRedisLockIsReconciled (0.04s)
+--- PASS: TestDoubleBookingWhenHoldExpiredLazily (0.46s)
+--- PASS: TestWebhookIsIdempotent (0.33s)
 --- PASS: TestWebhookRejectsInvalidToken (0.00s)
---- PASS: TestWebhookRejectsAmountMismatch (0.09s)
---- PASS: TestLatePaymentIsRefunded (0.68s)
+--- PASS: TestWebhookRejectsAmountMismatch (0.07s)
+--- PASS: TestLatePaymentIsRefunded (0.69s)
+--- PASS: TestMaskIDNumber (0.00s)
 PASS
 ```
 
-CI (GitHub Actions) menjalankan build + seluruh test integrasi + type-check/build
-frontend pada setiap push/PR. Lihat [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+`-p 1` menjalankan paket test secara serial karena seluruh integration test memakai
+satu database test yang sama. CI (GitHub Actions) menjalankan build + seluruh test
+integrasi + type-check/build frontend pada setiap push/PR. Lihat [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Struktur repo
 
@@ -364,6 +372,9 @@ Beberapa keputusan sadar lainnya:
 - **Rate limit in-memory per-IP** cukup untuk satu replika; proteksi skala besar
   sebaiknya dipindah ke edge (Vercel/Railway). Saat API berada di belakang proxy,
   set `TRUSTED_PROXIES` agar limit memakai IP pengguna, bukan IP proxy.
+- Seed membuat jadwal **7 hari ke depan**. Untuk demo yang hidup lebih lama,
+  jalankan `make seed` secara terjadwal (cron harian) agar jendela jadwal terus
+  bergeser. Ini belum menjadi worker otomatis di dalam API.
 
 ## Deployment
 

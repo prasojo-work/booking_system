@@ -79,7 +79,11 @@ PUBLIC_API_URL=https://your-api.up.railway.app
 PUBLIC_WEB_URL=https://your-app.vercel.app
 ```
 
-4. Health check path: `/healthz`. The API refuses to start in production with the
+4. **Schedule window:** the seed creates departures for the next 7 days. Schedule
+   `make seed` (or the `seed` command) daily, or run a cron job against the API
+   image, otherwise the schedule list empties after a week. At minimum, redeploy
+   the API periodically; `AUTO_SEED=true` reseeds on boot.
+5. Health check path: `/healthz`. The API refuses to start in production with the
    example JWT secret, and refuses the example callback token when Xendit is enabled.
 
 > The QR code URL and Xendit redirect URLs are built from `PUBLIC_API_URL` and

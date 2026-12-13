@@ -21,7 +21,6 @@ import {
   formatDateLong,
   formatRupiah,
   formatTime,
-  maskId,
 } from "@/lib/format";
 import type { Ticket } from "@/lib/types";
 
@@ -191,7 +190,7 @@ export default async function TicketPage({ params }: { params: Promise<{ code: s
                     <p className="text-[9px] uppercase tracking-[0.16em] text-muted">Penumpang</p>
                     <p className="mt-1 text-sm font-semibold">{ticket.passenger.name}</p>
                     <p className="font-mono text-[10px] text-muted">
-                      {maskId(ticket.passenger.id_number)}
+                      {ticket.passenger.id_number}
                     </p>
                   </div>
                   <div>

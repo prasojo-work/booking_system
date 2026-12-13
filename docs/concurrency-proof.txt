@@ -1,9 +1,9 @@
 === Jalur seat-hold concurrency proof ===
 authenticated as loadtest@jalur.id
-target      : Ciremai GMR → BDG
-departure   : Sun, 13 Dec 2026 12:40
-schedule id : 795aaa0b-8eeb-4412-bcb5-2c879edf1536
-seat        : 1A (BIS-1)
+target      : Argo Parahyangan GMR → BDG
+departure   : Sun, 13 Dec 2026 16:00
+schedule id : 7f1ad92e-54c4-4fbb-8793-f472736b7a42
+seat        : 1A (EKS-1)
 concurrency : 100
 
 results
@@ -13,8 +13,8 @@ results
   error codes:
     SEAT_TAKEN             99
 
-latency: p50=89.830202ms p95=100.805863ms max=101.512424ms
-winner booking: JLR-4LVL5Q (seat 1A, id a9d0616d-c3e7-47a7-8c45-c067e98ec8c8)
+latency: p50=120.754237ms p95=130.51736ms max=132.211416ms
+winner booking: JLR-UACFAK (seat 1A, id 5392f727-3758-47f4-bdc7-c0a70f195864)
 
 RESULT: PASS — exactly 1 of 100 concurrent requests got the seat.
 cleanup: winning booking cancelled; seat released

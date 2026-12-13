@@ -158,9 +158,30 @@ func (s *Service) ByCode(ctx context.Context, code string) (Detail, error) {
 		t := invalidatedAt
 		d.InvalidatedAt = &t
 	}
+	// The ticket endpoint is public by design (the code is the bearer token,
+	// like a real e-ticket link). Never expose a full KTP/passport number here;
+	// the owner can still read their own full data from the booking endpoint.
+	d.Passenger.IDNumber = maskIDNumber(d.Passenger.IDNumber)
 	d.QRURL = s.publicAPIURL + "/api/v1/tickets/" + d.Code + "/qr.png"
 	d.Valid = d.InvalidatedAt == nil && d.BookingStatus == "paid" && time.Now().Before(d.DepartureAt)
 	return d, nil
+}
+
+// maskIDNumber keeps the shape familiar (first/last few characters) without
+// exposing the full identity number. It is deliberately stable if the frontend
+// applies its own mask on top.
+func maskIDNumber(value string) string {
+	runes := []rune(strings.TrimSpace(value))
+	switch {
+	case len(runes) == 0:
+		return ""
+	case len(runes) <= 4:
+		return strings.Repeat("•", len(runes))
+	case len(runes) <= 8:
+		return string(runes[:2]) + strings.Repeat("•", len(runes)-4) + string(runes[len(runes)-2:])
+	default:
+		return string(runes[:4]) + "••••" + string(runes[len(runes)-4:])
+	}
 }
 
 type Handler struct {

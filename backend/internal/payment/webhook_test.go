@@ -19,7 +19,7 @@ import (
 	"github.com/prasojo/jalur/backend/internal/ticket"
 )
 
-func setupServices(env *testutil.Env, ttl time.Duration) (*booking.Service, *payment.Service) {
+func setupServices(env *testutil.Env, ttl time.Duration) (*booking.Service, *payment.Service, *ticket.Service) {
 	locker := cache.NewSeatLocker(env.Cache.Raw(), ttl, env.Logger)
 	bookingSvc := booking.NewService(
 		booking.NewRepository(env.Pool), env.Pool, locker, nil, ttl,
@@ -34,7 +34,7 @@ func setupServices(env *testutil.Env, ttl time.Duration) (*booking.Service, *pay
 		"test-callback-token",
 		env.Logger,
 	)
-	return bookingSvc, paymentSvc
+	return bookingSvc, paymentSvc, ticketSvc
 }
 
 func newBooking(t *testing.T, env *testutil.Env, svc *booking.Service, fx testutil.Fixture, seat int) (booking.Booking, uuid.UUID) {
@@ -57,7 +57,7 @@ func newBooking(t *testing.T, env *testutil.Env, svc *booking.Service, fx testut
 func TestWebhookIsIdempotent(t *testing.T) {
 	env := testutil.Setup(t)
 	fx := env.NewFixture(t, 4)
-	bookingSvc, paymentSvc := setupServices(env, time.Minute)
+	bookingSvc, paymentSvc, ticketSvc := setupServices(env, time.Minute)
 
 	b, userID := newBooking(t, env, bookingSvc, fx, 0)
 	dto, err := paymentSvc.CreateInvoice(context.Background(), userID, b.ID)
@@ -118,11 +118,17 @@ func TestWebhookIsIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "paid", paid.Status)
 	require.NotNil(t, paid.Ticket)
+
+	// The public ticket endpoint must never leak the full KTP/passport number.
+	detail, err := ticketSvc.ByCode(context.Background(), paid.Ticket.Code)
+	require.NoError(t, err)
+	require.NotEqual(t, "3171012345670009", detail.Passenger.IDNumber)
+	require.Contains(t, detail.Passenger.IDNumber, "••••")
 }
 
 func TestWebhookRejectsInvalidToken(t *testing.T) {
 	env := testutil.Setup(t)
-	_, paymentSvc := setupServices(env, time.Minute)
+	_, paymentSvc, _ := setupServices(env, time.Minute)
 
 	payload := []byte(`{"id":"inv_x","external_id":"JLR-XXXX","status":"PAID"}`)
 	_, err := paymentSvc.HandleXenditCallback(context.Background(), payload, "wrong-token")
@@ -135,7 +141,7 @@ func TestWebhookRejectsInvalidToken(t *testing.T) {
 func TestWebhookRejectsAmountMismatch(t *testing.T) {
 	env := testutil.Setup(t)
 	fx := env.NewFixture(t, 4)
-	bookingSvc, paymentSvc := setupServices(env, time.Minute)
+	bookingSvc, paymentSvc, _ := setupServices(env, time.Minute)
 
 	b, userID := newBooking(t, env, bookingSvc, fx, 1)
 	dto, err := paymentSvc.CreateInvoice(context.Background(), userID, b.ID)
@@ -168,7 +174,7 @@ func TestLatePaymentIsRefunded(t *testing.T) {
 	env := testutil.Setup(t)
 	fx := env.NewFixture(t, 4)
 	ttl := 400 * time.Millisecond
-	bookingSvc, paymentSvc := setupServices(env, ttl)
+	bookingSvc, paymentSvc, _ := setupServices(env, ttl)
 
 	b, userID := newBooking(t, env, bookingSvc, fx, 2)
 	dto, err := paymentSvc.CreateInvoice(context.Background(), userID, b.ID)

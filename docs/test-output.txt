@@ -1,20 +1,26 @@
 === RUN   TestConcurrentHoldExactlyOneWinner
---- PASS: TestConcurrentHoldExactlyOneWinner (0.54s)
+--- PASS: TestConcurrentHoldExactlyOneWinner (0.35s)
 === RUN   TestConcurrentHoldWithoutRedis
---- PASS: TestConcurrentHoldWithoutRedis (0.40s)
+--- PASS: TestConcurrentHoldWithoutRedis (0.36s)
 === RUN   TestExpiryReleasesSeat
---- PASS: TestExpiryReleasesSeat (0.59s)
+--- PASS: TestExpiryReleasesSeat (0.58s)
+=== RUN   TestStaleRedisLockIsReconciled
+--- PASS: TestStaleRedisLockIsReconciled (0.05s)
 === RUN   TestDoubleBookingWhenHoldExpiredLazily
---- PASS: TestDoubleBookingWhenHoldExpiredLazily (0.47s)
+--- PASS: TestDoubleBookingWhenHoldExpiredLazily (0.46s)
 PASS
-ok  	github.com/prasojo/jalur/backend/internal/booking	3.026s
+ok  	github.com/prasojo/jalur/backend/internal/booking	6.888s
 === RUN   TestWebhookIsIdempotent
---- PASS: TestWebhookIsIdempotent (0.40s)
+--- PASS: TestWebhookIsIdempotent (0.32s)
 === RUN   TestWebhookRejectsInvalidToken
 --- PASS: TestWebhookRejectsInvalidToken (0.00s)
 === RUN   TestWebhookRejectsAmountMismatch
---- PASS: TestWebhookRejectsAmountMismatch (0.09s)
+--- PASS: TestWebhookRejectsAmountMismatch (0.07s)
 === RUN   TestLatePaymentIsRefunded
---- PASS: TestLatePaymentIsRefunded (0.68s)
+--- PASS: TestLatePaymentIsRefunded (0.70s)
 PASS
-ok  	github.com/prasojo/jalur/backend/internal/payment	2.199s
+ok  	github.com/prasojo/jalur/backend/internal/payment	6.032s
+=== RUN   TestMaskIDNumber
+--- PASS: TestMaskIDNumber (0.00s)
+PASS
+ok  	github.com/prasojo/jalur/backend/internal/ticket	1.020s

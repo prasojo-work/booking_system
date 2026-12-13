@@ -82,7 +82,27 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateReques
 		s.logger.Warn("redis seat lock unavailable; continuing with postgres row lock only",
 			"error", err, "schedule_id", req.ScheduleID, "seat_id", req.SeatID)
 	} else if !redisHeld {
-		return Booking{}, apperr.Conflict("SEAT_TAKEN", "Kursi ini sedang ditahan penumpang lain. Pilih kursi lain.")
+		// A key acquired milliseconds ago belongs to a transaction that is still
+		// in flight; reject fast without touching the DB. Only older keys can be
+		// leftovers from a crashed request and deserve reconciliation.
+		fresh, freshErr := s.seatLocks.HasFreshLock(ctx, req.ScheduleID, []uuid.UUID{req.SeatID}, 2*time.Second)
+		if freshErr != nil {
+			s.logger.Debug("could not inspect seat lock age", "error", freshErr)
+		}
+		if fresh {
+			return Booking{}, apperr.Conflict("SEAT_TAKEN", "Kursi ini sedang ditahan penumpang lain. Pilih kursi lain.")
+		}
+
+		reconciled, reconcileErr := s.reconcileStaleSeatLock(ctx, req.ScheduleID, req.SeatID, owner)
+		if reconcileErr != nil {
+			s.logger.Warn("could not reconcile stale seat lock",
+				"error", reconcileErr, "schedule_id", req.ScheduleID, "seat_id", req.SeatID)
+		}
+		if !reconciled {
+			return Booking{}, apperr.Conflict("SEAT_TAKEN", "Kursi ini sedang ditahan penumpang lain. Pilih kursi lain.")
+		}
+		s.logger.Info("cleared stale redis seat lock",
+			"schedule_id", req.ScheduleID, "seat_id", req.SeatID)
 	}
 
 	expiresAt := time.Now().Add(s.holdTTL)
@@ -208,6 +228,28 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateReques
 		"booking_id", booking.ID, "booking_code", booking.Code,
 		"schedule_id", req.ScheduleID, "seat_id", req.SeatID, "expires_at", expiresAt)
 	return booking, nil
+}
+
+// reconcileStaleSeatLock compares the advisory Redis lock with the inventory row.
+// If the seat is available in Postgres, the Redis key is stale and can be
+// replaced. If the seat is genuinely held/booked, the caller keeps the 409.
+func (s *Service) reconcileStaleSeatLock(ctx context.Context, scheduleID, seatID uuid.UUID, owner string) (bool, error) {
+	var status string
+	var holdExpiresAt time.Time
+	err := s.pool.QueryRow(ctx, `
+		SELECT status, COALESCE(hold_expires_at, to_timestamp(0))
+		FROM schedule_seats
+		WHERE schedule_id = $1 AND seat_id = $2`, scheduleID, seatID,
+	).Scan(&status, &holdExpiresAt)
+	if err != nil {
+		return false, err
+	}
+	if status == "booked" || (status == "held" && holdExpiresAt.After(time.Now())) {
+		return false, nil
+	}
+
+	s.seatLocks.ForceRelease(ctx, scheduleID, []uuid.UUID{seatID})
+	return s.seatLocks.Acquire(ctx, scheduleID, []uuid.UUID{seatID}, owner)
 }
 
 func (s *Service) Get(ctx context.Context, id, userID uuid.UUID) (Booking, error) {

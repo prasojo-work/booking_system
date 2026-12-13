@@ -2,6 +2,7 @@ package booking_test
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -192,6 +193,25 @@ func TestExpiryReleasesSeat(t *testing.T) {
 	second, err := svc.Create(context.Background(), secondUser, req1)
 	require.NoError(t, err, "the released seat must be bookable again")
 	require.Equal(t, "pending", second.Status)
+}
+
+// TestStaleRedisLockIsReconciled simulates a crashed request that set the Redis
+// key but never committed the DB row. The API must check the source of truth and
+// allow the seat to be booked rather than rejecting it for the whole TTL.
+func TestStaleRedisLockIsReconciled(t *testing.T) {
+	env := testutil.Setup(t)
+	fixture := env.NewFixture(t, 4)
+	locker := cache.NewSeatLocker(env.Cache.Raw(), time.Minute, env.Logger)
+	svc := newService(env, time.Minute, locker)
+
+	ctx := context.Background()
+	key := fmt.Sprintf("seat:%s:%s", fixture.ScheduleID, fixture.SeatIDs[0])
+	require.NoError(t, env.Cache.Raw().Set(ctx, key, "crashed-request", 5*time.Minute).Err())
+	t.Cleanup(func() { _ = env.Cache.Raw().Del(context.Background(), key).Err() })
+
+	booking, err := svc.Create(ctx, env.NewUser(t, "stale-redis"), request(fixture, 0))
+	require.NoError(t, err, "a stale Redis key must not block an available seat")
+	require.Equal(t, "pending", booking.Status)
 }
 
 // TestDoubleBookingWhenHoldExpiredLazily ensures an expired hold is reclaimed by
