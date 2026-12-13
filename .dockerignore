@@ -10,3 +10,8 @@ frontend/.next
 frontend/out
 backend/bin
 *.log
+
+.env
+.env.*
+!.env.example
+!.env.docker.example

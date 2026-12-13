@@ -212,6 +212,39 @@ make web       # Next.js :3000
 make seed      # opsional: seed ulang + tambah jadwal 7 hari
 ```
 
+### Jalankan semuanya dengan Docker
+
+Kalau ingin API + web + database + cache dalam container sekaligus:
+
+```bash
+docker compose -f docker-compose.full.yml up --build
+# atau
+make docker-up
+```
+
+Lalu buka <http://localhost:3000>. Stack akan membuat database sendiri di volume
+`jalur-booking-full_pgdata_full`, menjalankan migrasi, dan mengisi data demo.
+Perintah lain:
+
+```bash
+make docker-logs    # lihat log semua service
+make docker-down    # hentikan stack (data tetap tersimpan)
+make docker-reset   # hentikan + hapus volume database (destruktif)
+```
+
+Port dan secret bisa diubah dengan menyalin `.env.docker.example` menjadi `.env`
+sebelum menjalankan compose, misalnya `API_PORT=8081 WEB_PORT=3001`.
+
+Image yang dibangun:
+
+- `backend/Dockerfile` — multi-stage Go build, binary statis, user non-root,
+  healthcheck `/healthz`.
+- `frontend/Dockerfile` — Next.js standalone output, user non-root, healthcheck
+  `/healthz`.
+
+Untuk development harian tetap gunakan `make up && make api` + `make web` agar
+hot reload tetap jalan.
+
 ### Akun demo
 
 | Akun | Password | Kegunaan |
@@ -296,7 +329,8 @@ PASS
 
 `-p 1` menjalankan paket test secara serial karena seluruh integration test memakai
 satu database test yang sama. CI (GitHub Actions) menjalankan build + seluruh test
-integrasi + type-check/build frontend pada setiap push/PR. Lihat [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+integrasi + type-check/build frontend, plus build kedua image Docker pada setiap
+push/PR. Lihat [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Struktur repo
 

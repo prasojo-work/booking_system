@@ -6,7 +6,7 @@ WEB_DIR := frontend
 API_URL := http://localhost:8080
 TEST_DATABASE_URL ?= postgres://app:secret@localhost:5432/train_booking_test?sslmode=disable
 
-.PHONY: help up down logs seed api web dev test test-integration loadtest build fmt clean reset-db
+.PHONY: help up down logs seed api web dev test test-integration loadtest build fmt clean reset-db docker-up docker-down docker-logs docker-reset
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -55,6 +55,18 @@ fmt: ## Format Go and type-check TypeScript
 
 clean: ## Remove build output and build caches
 	rm -rf $(API_DIR)/bin $(WEB_DIR)/.next $(WEB_DIR)/out
+
+docker-up: ## Build + run the full Docker stack (api + web + postgres + redis)
+	docker compose -f docker-compose.full.yml up --build -d
+
+docker-down: ## Stop the full Docker stack
+	docker compose -f docker-compose.full.yml down
+
+docker-logs: ## Tail logs from the full Docker stack
+	docker compose -f docker-compose.full.yml logs -f --tail=100
+
+docker-reset: ## Stop the full stack and delete its database volume (destructive!)
+	docker compose -f docker-compose.full.yml down -v
 
 reset-db: ## Destroy local Postgres volume (destructive!)
 	docker compose down -v

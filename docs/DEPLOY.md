@@ -131,10 +131,12 @@ not create another ticket.
 docker compose -f docker-compose.full.yml up --build
 ```
 
-This builds the API and web images, starts Postgres + Redis, runs migrations and
-seeds demo data, and serves the app on <http://localhost:3000>. It is the fastest
-way to verify the Dockerfiles; the default `docker-compose.yml` is intended for
-day-to-day development with hot reload.
+This builds the API and web images, starts Postgres + Redis, waits for health
+checks, runs migrations and seeds demo data, and serves the app on
+<http://localhost:3000>. It is the fastest way to verify the Dockerfiles; the
+default `docker-compose.yml` is intended for day-to-day development with hot
+reload. Host ports and secrets can be overridden with a root `.env` file based on
+`.env.docker.example`.
 
 ## 6. Post-deploy checklist
 
